@@ -4,9 +4,21 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+val dogscKeystorePath = System.getenv("DOGSC_KEYSTORE_PATH")
+val dogscKeystorePassword = System.getenv("DOGSC_KEYSTORE_PASSWORD")
+val dogscKeyAlias = System.getenv("DOGSC_KEY_ALIAS")
+val dogscKeyPassword = System.getenv("DOGSC_KEY_PASSWORD")
+
+val hasFixedSigning =
+    !dogscKeystorePath.isNullOrBlank() &&
+    !dogscKeystorePassword.isNullOrBlank() &&
+    !dogscKeyAlias.isNullOrBlank() &&
+    !dogscKeyPassword.isNullOrBlank()
+
 android {
     namespace = "dogsc.app"
     compileSdk = 35
+
     defaultConfig {
         applicationId = "io.github.halichina.dogsc"
         minSdk = 26
@@ -14,36 +26,45 @@ android {
         versionCode = 3
         versionName = "0.3.0"
     }
-    // Fixed signing key: CI decodes DOGSC_KEYSTORE_BASE64 into the path given by
-    // DOGSC_KEYSTORE_PATH, so every build shares one certificate and updates can
-    // install over the previous build. Without it (plain local dev), the default
-    // debug key is used.
-    val dogscKeystore = System.getenv("DOGSC_KEYSTORE_PATH")
+
     signingConfigs {
-        if (dogscKeystore != null) {
+        if (hasFixedSigning) {
             create("fixed") {
-                storeFile = file(dogscKeystore)
-                storePassword = System.getenv("DOGSC_KEYSTORE_PASSWORD")
-                keyAlias = System.getenv("DOGSC_KEY_ALIAS")
-                keyPassword = System.getenv("DOGSC_KEY_PASSWORD")
+                storeFile = file(dogscKeystorePath)
+                storePassword = dogscKeystorePassword
+                keyAlias = dogscKeyAlias
+                keyPassword = dogscKeyPassword
             }
         }
     }
+
     buildTypes {
         debug {
-            if (dogscKeystore != null) signingConfig = signingConfigs.getByName("fixed")
+            if (hasFixedSigning) {
+                signingConfig = signingConfigs.named("fixed").get()
+            }
         }
+
         release {
             isMinifyEnabled = false
-            if (dogscKeystore != null) signingConfig = signingConfigs.getByName("fixed")
+            if (hasFixedSigning) {
+                signingConfig = signingConfigs.named("fixed").get()
+            }
         }
     }
-    buildFeatures { compose = true }
+
+    buildFeatures {
+        compose = true
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
-    kotlinOptions { jvmTarget = "17" }
+
+    kotlinOptions {
+        jvmTarget = "17"
+    }
 }
 
 dependencies {
